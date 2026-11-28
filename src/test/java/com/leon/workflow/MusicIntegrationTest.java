@@ -152,6 +152,13 @@ class MusicIntegrationTest {
         String id = com.alibaba.fastjson.JSON.parseObject(saved.getResponse().getContentAsString()).getString("id");
         mvc.perform(get("/api/music/tracks/" + id + "/artwork").cookie(cookie)).andExpect(status().isNoContent());
         mvc.perform(get("/api/music/tracks/" + id + "/audio").cookie(cookie)).andExpect(status().isOk());
+        String comments = "/api/music/tracks/" + id + "/comments";
+        String change = commentChange(java.util.UUID.randomUUID().toString(), "播放器同步的评论", 1);
+        mvc.perform(post(comments).header("Authorization", AUTH).contentType("application/json").content(change))
+                .andExpect(status().isOk());
+        mvc.perform(get(comments).cookie(cookie))
+                .andExpect(status().isOk()).andExpect(header().string("Cache-Control", "no-store"))
+                .andExpect(jsonPath("$[0].text").value("播放器同步的评论"));
         mvc.perform(delete("/api/music/tracks/" + id).cookie(cookie).header("Origin", "https://evil.test"))
                 .andExpect(status().isForbidden());
         mvc.perform(delete("/api/music/tracks/" + id).cookie(cookie).header("Origin", "https://example.test")

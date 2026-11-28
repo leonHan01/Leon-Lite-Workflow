@@ -48,4 +48,15 @@
             <p class="music-page-note">勾选可跨页保留；全选仅选择当前页歌曲。</p>
         </section>
     </div>
+    <dialog class="music-comments" data-comments-dialog aria-labelledby="music-comments-title">
+        <header class="music-comments-header">
+            <div><h2 id="music-comments-title">歌曲评论</h2><p data-comments-track></p></div>
+            <form method="dialog"><button type="submit" autofocus>关闭</button></form>
+        </header>
+        <div class="music-comments-body">
+            <p data-comments-status role="status"></p>
+            <ol data-comments-list></ol>
+            <button type="button" data-comments-retry hidden>重试</button>
+        </div>
+    </dialog>
 </div>

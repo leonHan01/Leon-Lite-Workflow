@@ -4,6 +4,14 @@ export function mount(root) {
     const status = find('[data-status]');
     const listStatus = find('[data-list-status]');
     const rows = find('[data-tracks]');
+    const commentsDialog = find('[data-comments-dialog]');
+    const commentsTitle = find('[data-comments-track]');
+    const commentsStatus = find('[data-comments-status]');
+    const commentsList = find('[data-comments-list]');
+    const retryComments = find('[data-comments-retry]');
+    const commentDate = new Intl.DateTimeFormat('zh-CN', { dateStyle: 'medium', timeStyle: 'short' });
+    let commentTrack = null;
+    let commentRequest = null;
     let tracks = [];
     let playlists = [];
     const selected = new Set();
@@ -236,6 +244,60 @@ export function mount(root) {
         const error = new Error(message); error.status = response.status; throw error;
     }
 
+    async function loadComments() {
+        if (!commentsDialog.open || !commentTrack) return;
+        commentRequest?.abort();
+        const request = new AbortController();
+        commentRequest = request;
+        commentsList.replaceChildren();
+        commentsStatus.textContent = '正在加载评论…';
+        retryComments.hidden = true;
+        try {
+            const response = await fetch(`/api/music/tracks/${encodeURIComponent(commentTrack.id)}/comments`, {
+                cache: 'no-store', signal: request.signal
+            });
+            const records = await (await checked(response)).json();
+            if (request.signal.aborted || !commentsDialog.open) return;
+            const comments = records.filter(record => typeof record?.text === 'string');
+            commentsStatus.textContent = comments.length ? '' : '这首歌还没有评论。';
+            for (const comment of comments.reverse()) {
+                const item = document.createElement('li');
+                const date = new Date(comment.createdAt * 1000);
+                if (Number.isFinite(comment.createdAt) && Number.isFinite(date.getTime())) {
+                    const time = document.createElement('time');
+                    time.dateTime = date.toISOString();
+                    time.textContent = commentDate.format(date);
+                    item.append(time);
+                }
+                const text = document.createElement('p');
+                text.textContent = comment.text;
+                item.append(text);
+                commentsList.append(item);
+            }
+        } catch (error) {
+            if (request.signal.aborted || !commentsDialog.open) return;
+            commentsStatus.textContent = error.status === 404 ? '这首歌的评论暂不可用。' : '评论加载失败，请重试。';
+            retryComments.hidden = false;
+        }
+    }
+
+    function showComments(track) {
+        commentTrack = track;
+        commentsTitle.textContent = track.title;
+        commentsDialog.showModal();
+        void loadComments();
+    }
+
+    retryComments.addEventListener('click', loadComments);
+    commentsDialog.addEventListener('close', () => {
+        if (commentsDialog.open) return;
+        commentRequest?.abort();
+        commentRequest = null;
+        commentTrack = null;
+        commentsList.replaceChildren();
+        commentsStatus.textContent = '';
+    });
+
     function render() {
         const query = find('[data-search]').value.trim().toLocaleLowerCase();
         rows.replaceChildren();
@@ -359,7 +421,12 @@ export function mount(root) {
                 }));
                 actions.append(detach);
             }
-            actions.append(remove);
+            const comments = document.createElement('button');
+            comments.type = 'button';
+            comments.textContent = '评论';
+            comments.setAttribute('aria-label', `查看 ${track.title} 的评论`);
+            comments.addEventListener('click', () => showComments(track));
+            actions.append(comments, remove);
             rows.append(row);
         }
         updateSortControls();
@@ -572,5 +639,13 @@ export function mount(root) {
         remaining.splice(index + (target.after ? 1 : 0), 0, ...moved);
         savePlaylistOrder(id, remaining, expected);
     });
-    return { activate() { active = true; if (!loaded) refresh(); }, deactivate() { active = false; clearFileDrag(); clearDrag(); root.querySelectorAll('audio').forEach(audio => audio.pause()); } };
+    return {
+        activate() { active = true; if (!loaded) refresh(); },
+        deactivate() {
+            active = false;
+            if (commentsDialog.open) commentsDialog.close();
+            clearFileDrag(); clearDrag();
+            root.querySelectorAll('audio').forEach(audio => audio.pause());
+        }
+    };
 }

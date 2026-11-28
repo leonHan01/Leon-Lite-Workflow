@@ -14,6 +14,9 @@ const id = '00000000-0000-0000-0000-000000000001';
 const secondId = '00000000-0000-0000-0000-000000000002';
 let failNextAddition = false;
 let failNextOrder = false, conflictNextOrder = false, orderWrites = 0;
+let failNextComments = false;
+const commentReads = [];
+const originalComment = '<b>副歌很好听</b>\n第二行';
 const server = http.createServer((req, res) => {
     const url = new URL(req.url, 'http://localhost');
     if (url.pathname === '/api/monitor/page-view') { res.writeHead(204); return res.end(); }
@@ -44,6 +47,18 @@ const server = http.createServer((req, res) => {
             else if (req.method === 'DELETE') playlists = playlists.filter(item => item !== list);
             playlistWrites++; res.end(JSON.stringify(list));
         }); return;
+    }
+    if (url.pathname.endsWith('/comments')) {
+        assert.equal(req.method, 'GET');
+        const trackId = url.pathname.split('/').at(-2);
+        commentReads.push(trackId);
+        res.setHeader('Content-Type', 'application/json');
+        if (failNextComments) { failNextComments = false; res.statusCode = 503; return res.end('{}'); }
+        return res.end(JSON.stringify(trackId === id ? [
+            { text: originalComment, createdAt: 1700000000 },
+            { text: null, createdAt: 1700000010 },
+            { text: '最新一条', createdAt: 1700000020 }
+        ] : []));
     }
     if (url.pathname.endsWith('/artwork')) {
         if (url.pathname.includes(id)) { res.writeHead(200, { 'Content-Type': 'image/png' }); return res.end(Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/aV8AAAAASUVORK5CYII=', 'base64')); }
@@ -124,6 +139,26 @@ const server = http.createServer((req, res) => {
         assert.equal(await page.locator('.music-cover img').getAttribute('src'), `/api/music/tracks/${id}/artwork`);
         assert.equal(await page.locator('audio').count(), 0, 'audio is attached only when preview is requested');
         assert.deepEqual(playlists[0].trackIds, [id], 'upload can join a server playlist');
+        assert.equal(commentReads.length, 0, 'no comment fetch on catalog load');
+        const openComments = page.getByRole('button', { name: '查看 <b>song</b> 的评论', exact: true });
+        const comments = page.getByRole('dialog', { name: '歌曲评论' });
+        failNextComments = true;
+        await openComments.click();
+        await comments.getByText('评论加载失败，请重试。').waitFor();
+        await comments.getByRole('button', { name: '重试' }).click();
+        await comments.getByText('最新一条').waitFor();
+        assert.deepEqual(await comments.locator('li p').allTextContents(), ['最新一条', originalComment]);
+        assert.equal(await comments.locator('li b, [data-comments-track] b').count(), 0, 'comments and song names are rendered as text');
+        assert.equal(await comments.locator('time').first().getAttribute('datetime'), '2023-11-14T22:13:40.000Z');
+        assert.equal(await comments.locator('li p').last().evaluate(node => getComputedStyle(node).whiteSpace), 'pre-wrap');
+        assert.deepEqual(commentReads, [id, id]);
+        await page.setViewportSize({ width: 390, height: 640 });
+        const commentBounds = await comments.boundingBox();
+        assert.ok(commentBounds.x >= 0 && commentBounds.x + commentBounds.width <= 390, 'comment dialog fits a narrow viewport');
+        if (process.env.SCREENSHOT_PATH) await page.screenshot({ path: process.env.SCREENSHOT_PATH.replace('.png', '-comments.png') });
+        await page.keyboard.press('Escape');
+        await comments.waitFor({ state: 'hidden' });
+        await page.setViewportSize({ width: 1440, height: 1000 });
         const secondList = await createPlaylist('通勤');
         const card = value => page.locator(`[data-playlist-id="${value}"]`);
         const handle = value => page.locator(`[data-track-id="${value}"] .music-drag-handle`);
@@ -150,6 +185,12 @@ const server = http.createServer((req, res) => {
 
         tracks.push({ id: secondId, title: 'Second song', artist: '第二位歌手', album: 'Album', size: 88 });
         await page.getByRole('button', { name: '刷新曲库', exact: true }).click(); await finishWrite();
+        await page.getByRole('button', { name: '查看 Second song 的评论', exact: true }).click();
+        await comments.getByText('这首歌还没有评论。').waitFor();
+        assert.equal(await comments.locator('li').count(), 0, 'another song has its own comment list');
+        assert.equal(commentReads.at(-1), secondId);
+        await comments.getByRole('button', { name: '关闭' }).click();
+        await comments.waitFor({ state: 'hidden' });
         const thirdList = await createPlaylist('多选拖拽');
         await page.getByRole('checkbox', { name: '全选本页' }).check();
         await drag(id, thirdList);
@@ -321,6 +362,7 @@ const server = http.createServer((req, res) => {
         assert.equal(await page.locator('[data-page-size]').inputValue(), '50'); assert.equal(await page.locator('[data-tracks] tr').count(), 50);
         await page.locator('[data-page-size]').selectOption('10');
         await page.setViewportSize({ width: 1644, height: 1100 }); await page.evaluate(() => scrollTo(0, 0));
+        await page.getByRole('button', { name: '折叠侧边栏', exact: true }).click();
         const rail = await page.locator('.lw-sidebar').boundingBox(), music = await page.locator('.music-content').boundingBox();
         assert.ok(rail.width <= 80, 'music page uses a compact navigation rail');
         assert.ok(music.x < 100 && music.x + music.width >= 1640, 'music content uses the available page width');
@@ -400,6 +442,7 @@ const server = http.createServer((req, res) => {
         }
         await page.setViewportSize({ width: 1644, height: 1100 });
         if (process.env.SCREENSHOT_PATH) await page.screenshot({ path: process.env.SCREENSHOT_PATH.replace('.png', '-file-upload.png'), fullPage: true });
+        await page.getByRole('button', { name: '展开侧边栏', exact: true }).click();
         await page.locator('.lw-sidebar').getByRole('link', { name: '高级设置', exact: true }).click();
         await page.waitForFunction(() => !document.body.classList.contains('is-music-page'));
         assert.ok((await page.locator('.lw-sidebar').boundingBox()).width > 200, 'other workspace pages keep their normal navigation');
