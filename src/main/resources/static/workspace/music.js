@@ -244,8 +244,23 @@ export function mount(root) {
         const error = new Error(message); error.status = response.status; throw error;
     }
 
+    function renderCommentButton(button, track) {
+        const count = track.commentCount;
+        const hasComments = Number.isSafeInteger(count) && count > 0;
+        button.textContent = '评论';
+        if (hasComments) {
+            const badge = document.createElement('span');
+            badge.className = 'music-comment-count';
+            badge.textContent = String(count);
+            badge.setAttribute('aria-hidden', 'true');
+            button.append(badge);
+        }
+        button.setAttribute('aria-label', `查看 ${track.title} 的评论${hasComments ? `，${count} 条` : ''}`);
+    }
+
     async function loadComments() {
-        if (!commentsDialog.open || !commentTrack) return;
+        const track = commentTrack;
+        if (!commentsDialog.open || !track) return;
         commentRequest?.abort();
         const request = new AbortController();
         commentRequest = request;
@@ -253,12 +268,19 @@ export function mount(root) {
         commentsStatus.textContent = '正在加载评论…';
         retryComments.hidden = true;
         try {
-            const response = await fetch(`/api/music/tracks/${encodeURIComponent(commentTrack.id)}/comments`, {
-                cache: 'no-store', signal: request.signal
-            });
+            const [response, { renderUserMarkdown }] = await Promise.all([
+                fetch(`/api/music/tracks/${encodeURIComponent(track.id)}/comments`, {
+                    cache: 'no-store', signal: request.signal
+                }),
+                import('./user-markdown.js')
+            ]);
             const records = await (await checked(response)).json();
             if (request.signal.aborted || !commentsDialog.open) return;
             const comments = records.filter(record => typeof record?.text === 'string');
+            const currentTrack = tracks.find(item => item.id === track.id) || track;
+            currentTrack.commentCount = comments.length;
+            const button = rows.querySelector(`[data-track-id="${CSS.escape(track.id)}"] [data-show-comments]`);
+            if (button) renderCommentButton(button, currentTrack);
             commentsStatus.textContent = comments.length ? '' : '这首歌还没有评论。';
             for (const comment of comments.reverse()) {
                 const item = document.createElement('li');
@@ -269,10 +291,18 @@ export function mount(root) {
                     time.textContent = commentDate.format(date);
                     item.append(time);
                 }
-                const text = document.createElement('p');
-                text.textContent = comment.text;
+                const text = document.createElement('div');
+                text.className = 'music-comment-text';
+                renderUserMarkdown(text, comment.text);
                 item.append(text);
                 commentsList.append(item);
+            }
+            const mathStyles = '/workspace/vendor/katex/katex.min.css';
+            if (commentsList.querySelector('.katex') && !document.querySelector(`link[href="${mathStyles}"]`)) {
+                const stylesheet = document.createElement('link');
+                stylesheet.rel = 'stylesheet';
+                stylesheet.href = mathStyles;
+                document.head.append(stylesheet);
             }
         } catch (error) {
             if (request.signal.aborted || !commentsDialog.open) return;
@@ -423,8 +453,8 @@ export function mount(root) {
             }
             const comments = document.createElement('button');
             comments.type = 'button';
-            comments.textContent = '评论';
-            comments.setAttribute('aria-label', `查看 ${track.title} 的评论`);
+            comments.dataset.showComments = '';
+            renderCommentButton(comments, track);
             comments.addEventListener('click', () => showComments(track));
             actions.append(comments, remove);
             rows.append(row);

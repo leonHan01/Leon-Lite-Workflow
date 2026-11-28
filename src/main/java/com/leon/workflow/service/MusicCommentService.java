@@ -14,6 +14,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 @Service
 public class MusicCommentService {
@@ -26,6 +27,13 @@ public class MusicCommentService {
     }
 
     public record Change(UUID id, String text, double createdAt, int version, UUID mutationId) {}
+
+    @Transactional(readOnly = true)
+    public Map<String, Long> countsByTrack() {
+        return comments.countActiveByTrack().stream().collect(Collectors.toMap(
+                MusicTrackCommentRepository.TrackCount::getTrackId,
+                MusicTrackCommentRepository.TrackCount::getCommentCount));
+    }
 
     @Transactional(readOnly = true)
     public List<Change> list(UUID trackId) {

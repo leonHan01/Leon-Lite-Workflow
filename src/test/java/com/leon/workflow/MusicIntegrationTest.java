@@ -75,6 +75,7 @@ class MusicIntegrationTest {
                 multipart("/api/music/tracks").file(audio("comments.wav")).header("Authorization", AUTH))
                 .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString()).getString("id");
         String path = "/api/music/tracks/" + track + "/comments";
+        String count = "$[?(@.id == '" + track + "')].commentCount";
         String id = java.util.UUID.randomUUID().toString();
         String add = commentChange(id, "**试听**", 1);
         String edit = commentChange(id, "补充一行", 2);
@@ -86,6 +87,8 @@ class MusicIntegrationTest {
         mvc.perform(post(path).header("Authorization", AUTH).contentType("application/json").content(add))
                 .andExpect(status().isOk()).andExpect(header().string("Cache-Control", "no-store"))
                 .andExpect(jsonPath("$[0].text").value("**试听**"));
+        mvc.perform(get("/api/music/tracks").header("Authorization", AUTH)).andExpect(status().isOk())
+                .andExpect(jsonPath(count).value(org.hamcrest.Matchers.contains(1)));
         mvc.perform(post(path).header("Authorization", AUTH).contentType("application/json").content(edit))
                 .andExpect(status().isOk()).andExpect(jsonPath("$[0].text").value("补充一行"));
         mvc.perform(post(path).header("Authorization", AUTH).contentType("application/json").content(add))
@@ -98,7 +101,8 @@ class MusicIntegrationTest {
                 .andExpect(status().isOk()).andExpect(jsonPath("$[0].id").value(id))
                 .andExpect(jsonPath("$[0].text").doesNotExist());
         mvc.perform(get("/api/music/tracks").header("Authorization", AUTH))
-                .andExpect(status().isOk()).andExpect(jsonPath("$[0].comments").doesNotExist());
+                .andExpect(status().isOk()).andExpect(jsonPath("$[0].comments").doesNotExist())
+                .andExpect(jsonPath(count).value(org.hamcrest.Matchers.contains(0)));
         mvc.perform(delete("/api/music/tracks/" + track).header("Authorization", AUTH)).andExpect(status().isNoContent());
         mvc.perform(get(path).header("Authorization", AUTH)).andExpect(status().isNotFound());
     }

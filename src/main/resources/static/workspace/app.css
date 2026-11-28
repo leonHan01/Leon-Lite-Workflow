@@ -293,6 +293,7 @@
 .music-order-hint { margin: 8px 0 2px; color: #839089; font-size: 11px; }
 
 .music-table td:last-child button { margin: 3px; white-space: nowrap; }
+.music-comment-count { display: inline-block; min-width: 1.4em; margin-inline-start: 6px; padding: 1px 5px; border-radius: 8px; background: #eaf0ff; color: #3554ba; font: 600 11px/1.45 system-ui, sans-serif; text-align: center; }
 .music-comments {
     box-sizing: border-box;
     width: min(560px, calc(100% - 32px));
@@ -312,11 +313,27 @@
 .music-comments-header form { flex: none; margin: 0; }
 .music-comments-body { min-height: 0; overflow: auto; padding: 16px 20px 20px; }
 .music-comments-body > p { margin: 0 0 10px; font-size: 14px; }
-.music-comments-body > p:empty, .music-comments-body ol:empty { display: none; }
-.music-comments-body ol { margin: 0; padding: 0; list-style: none; }
-.music-comments-body li + li { border-top: 1px solid #e3e9e5; margin-top: 12px; padding-top: 12px; }
+.music-comments-body > p:empty, .music-comments-body > ol:empty { display: none; }
+.music-comments-body > ol { margin: 0; padding: 0; list-style: none; }
+.music-comments-body > ol > li + li { border-top: 1px solid #e3e9e5; margin-top: 12px; padding-top: 12px; }
 .music-comments-body time { color: #67746d; font-size: 12px; }
-.music-comments-body li p { margin: 4px 0 0; color: inherit; font-size: 14px; line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere; }
+.music-comment-text { margin-top: 6px; color: #263b31; font-size: 14px; line-height: 1.65; overflow-wrap: anywhere; }
+.music-comment-text > :first-child { margin-top: 0; }
+.music-comment-text > :last-child { margin-bottom: 0; }
+.music-comment-text p { margin: 0 0 .65em; color: inherit; }
+.music-comment-text :is(h1, h2, h3, h4, h5, h6) { margin: .8em 0 .35em; font-size: 1em; line-height: 1.4; }
+.music-comment-text h1 { font-size: 1.25em; }
+.music-comment-text h2 { font-size: 1.12em; }
+.music-comment-text :is(ul, ol) { margin: .35em 0 .7em; padding-inline-start: 1.6em; }
+.music-comment-text a { color: #3655b5; text-decoration: underline; text-underline-offset: 2px; }
+.music-comment-text blockquote { margin: .65em 0; padding-inline-start: 12px; border-inline-start: 3px solid #dce6df; }
+.music-comment-text code { padding: 2px 4px; border-radius: 4px; background: #eef2f0; }
+.music-comment-text pre { padding: 10px; overflow: auto; border-radius: 8px; background: #eef2f0; }
+.music-comment-text pre code { padding: 0; }
+.music-comment-text img { max-width: 100%; height: auto; }
+.music-comment-text :is(.users-markdown-table, .users-math-block) { display: block; overflow-x: auto; }
+.music-comment-text table { border-collapse: collapse; }
+.music-comment-text :is(th, td) { padding: 4px 8px; border: 1px solid #dce6df; }
 .music-collection .music-toolbar input { width: 240px; min-width: 0; }
 .music-pagination { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 8px 0; font-size: 12px; color: #738078; }
 .music-page-controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }

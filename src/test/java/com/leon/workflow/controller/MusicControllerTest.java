@@ -2,6 +2,7 @@ package com.leon.workflow.controller;
 
 import com.leon.workflow.dao.entity.MusicTrack;
 import com.leon.workflow.service.MusicLibraryService;
+import com.leon.workflow.service.MusicCommentService;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -19,7 +20,7 @@ class MusicControllerTest {
     @Test
     void radioReturnsTheTrackWithoutCaching() {
         MusicLibraryService library = mock(MusicLibraryService.class);
-        MusicController controller = new MusicController(library);
+        MusicController controller = new MusicController(library, mock(MusicCommentService.class));
         MusicTrack track = new MusicTrack();
         UUID exclude = UUID.fromString("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa1");
         track.setId(exclude.toString());
@@ -35,7 +36,7 @@ class MusicControllerTest {
     @Test
     void radioReturnsNoContentWhenNothingCanPlay() {
         MusicLibraryService library = mock(MusicLibraryService.class);
-        MusicController controller = new MusicController(library);
+        MusicController controller = new MusicController(library, mock(MusicCommentService.class));
         when(library.radio(null)).thenReturn(Optional.empty());
 
         ResponseEntity<MusicTrack> response = controller.radio(null);

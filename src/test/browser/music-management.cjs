@@ -16,7 +16,12 @@ let failNextAddition = false;
 let failNextOrder = false, conflictNextOrder = false, orderWrites = 0;
 let failNextComments = false;
 const commentReads = [];
-const originalComment = '<b>副歌很好听</b>\n第二行';
+const originalComment = [
+    '# 副歌很好听', '', '**第一段**', '第二行', '', '## 资料', '',
+    '- [发行资料](https://example.test/release)',
+    '- [无效链接](javascript:blocked)', '', '<b>保留原始标签</b>'
+].join('\n');
+let reportedCommentCount = 1;
 const server = http.createServer((req, res) => {
     const url = new URL(req.url, 'http://localhost');
     if (url.pathname === '/api/monitor/page-view') { res.writeHead(204); return res.end(); }
@@ -97,12 +102,13 @@ const server = http.createServer((req, res) => {
         res.writeHead(204); return res.end();
     }
     if (url.pathname === '/api/music/tracks') {
-        res.setHeader('Content-Type', 'application/json'); return res.end(JSON.stringify(tracks));
+        res.setHeader('Content-Type', 'application/json');
+        return res.end(JSON.stringify(tracks.map(track => ({ ...track, commentCount: track.id === id ? reportedCommentCount : 0 }))));
     }
     const file = path.join(root, url.pathname === '/' ? 'index.html' : decodeURIComponent(url.pathname));
     if (!file.startsWith(root + path.sep)) { res.writeHead(403); return res.end(); }
     try {
-        res.setHeader('Content-Type', file.endsWith('.css') ? 'text/css' : file.endsWith('.js') ? 'application/javascript' : 'text/html; charset=utf-8');
+        res.setHeader('Content-Type', file.endsWith('.css') ? 'text/css' : /\.m?js$/.test(file) ? 'application/javascript' : 'text/html; charset=utf-8');
         res.end(fs.readFileSync(file));
     } catch { res.writeHead(404); res.end(); }
 });
@@ -140,17 +146,28 @@ const server = http.createServer((req, res) => {
         assert.equal(await page.locator('audio').count(), 0, 'audio is attached only when preview is requested');
         assert.deepEqual(playlists[0].trackIds, [id], 'upload can join a server playlist');
         assert.equal(commentReads.length, 0, 'no comment fetch on catalog load');
-        const openComments = page.getByRole('button', { name: '查看 <b>song</b> 的评论', exact: true });
+        const openComments = page.locator(`[data-track-id="${id}"] [data-show-comments]`);
+        assert.equal(await openComments.getAttribute('aria-label'), '查看 <b>song</b> 的评论，1 条');
+        assert.equal(await openComments.locator('.music-comment-count').innerText(), '1');
+        reportedCommentCount = 2;
         const comments = page.getByRole('dialog', { name: '歌曲评论' });
         failNextComments = true;
         await openComments.click();
         await comments.getByText('评论加载失败，请重试。').waitFor();
         await comments.getByRole('button', { name: '重试' }).click();
         await comments.getByText('最新一条').waitFor();
-        assert.deepEqual(await comments.locator('li p').allTextContents(), ['最新一条', originalComment]);
-        assert.equal(await comments.locator('li b, [data-comments-track] b').count(), 0, 'comments and song names are rendered as text');
+        const entries = comments.locator('[data-comments-list] > li');
+        assert.equal(await entries.count(), 2, 'deleted comments are omitted');
+        assert.equal(await entries.first().locator('.music-comment-text').innerText(), '最新一条');
+        assert.equal(await entries.last().getByRole('heading', { name: '副歌很好听', level: 1 }).count(), 1);
+        assert.equal(await entries.last().getByRole('heading', { name: '资料', level: 2 }).count(), 1);
+        assert.equal(await entries.last().locator('p strong').innerText(), '第一段');
+        assert.equal(await entries.last().locator('p br').count(), 1);
+        assert.equal(await entries.last().getByRole('link', { name: '发行资料' }).getAttribute('href'), 'https://example.test/release');
+        assert.equal(await entries.last().getByRole('link', { name: '无效链接' }).count(), 0);
+        assert.equal(await comments.locator('li b, [data-comments-track] b').count(), 0, 'raw HTML and song names stay as text');
+        assert.equal(await entries.last().getByText('<b>保留原始标签</b>', { exact: true }).count(), 1);
         assert.equal(await comments.locator('time').first().getAttribute('datetime'), '2023-11-14T22:13:40.000Z');
-        assert.equal(await comments.locator('li p').last().evaluate(node => getComputedStyle(node).whiteSpace), 'pre-wrap');
         assert.deepEqual(commentReads, [id, id]);
         await page.setViewportSize({ width: 390, height: 640 });
         const commentBounds = await comments.boundingBox();
@@ -158,6 +175,7 @@ const server = http.createServer((req, res) => {
         if (process.env.SCREENSHOT_PATH) await page.screenshot({ path: process.env.SCREENSHOT_PATH.replace('.png', '-comments.png') });
         await page.keyboard.press('Escape');
         await comments.waitFor({ state: 'hidden' });
+        assert.equal(await openComments.locator('.music-comment-count').innerText(), '2', 'fetching fresh comments updates the count');
         await page.setViewportSize({ width: 1440, height: 1000 });
         const secondList = await createPlaylist('通勤');
         const card = value => page.locator(`[data-playlist-id="${value}"]`);
@@ -185,7 +203,9 @@ const server = http.createServer((req, res) => {
 
         tracks.push({ id: secondId, title: 'Second song', artist: '第二位歌手', album: 'Album', size: 88 });
         await page.getByRole('button', { name: '刷新曲库', exact: true }).click(); await finishWrite();
-        await page.getByRole('button', { name: '查看 Second song 的评论', exact: true }).click();
+        const emptyComments = page.getByRole('button', { name: '查看 Second song 的评论', exact: true });
+        assert.equal(await emptyComments.locator('.music-comment-count').count(), 0, 'zero counts show only the comment button');
+        await emptyComments.click();
         await comments.getByText('这首歌还没有评论。').waitFor();
         assert.equal(await comments.locator('li').count(), 0, 'another song has its own comment list');
         assert.equal(commentReads.at(-1), secondId);

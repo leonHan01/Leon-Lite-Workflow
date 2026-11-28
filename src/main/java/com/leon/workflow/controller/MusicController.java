@@ -2,6 +2,7 @@ package com.leon.workflow.controller;
 
 import com.leon.workflow.dao.entity.MusicTrack;
 import com.leon.workflow.service.MusicLibraryService;
+import com.leon.workflow.service.MusicCommentService;
 import com.leon.workflow.service.MusicArtwork;
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.core.io.Resource;
@@ -17,11 +18,19 @@ import java.util.Map;
 @RequestMapping("/api/music/tracks")
 public class MusicController {
     private final MusicLibraryService library;
-    public MusicController(MusicLibraryService library) { this.library = library; }
+    private final MusicCommentService comments;
+
+    public MusicController(MusicLibraryService library, MusicCommentService comments) {
+        this.library = library;
+        this.comments = comments;
+    }
 
     @GetMapping
     public ResponseEntity<List<MusicTrack>> list() {
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(library.list());
+        List<MusicTrack> tracks = library.list();
+        Map<String, Long> counts = comments.countsByTrack();
+        tracks.forEach(track -> track.setCommentCount(counts.getOrDefault(track.getId(), 0L)));
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(tracks);
     }
 
     @GetMapping("/radio")

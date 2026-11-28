@@ -2,6 +2,7 @@ package com.leon.workflow.dao.entity;
 
 import jakarta.persistence.*;
 import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import lombok.Data;
 import java.time.Instant;
 
@@ -16,6 +17,7 @@ public class MusicTrack {
     @Column(nullable = false, length = 8) private String extension;
     @Column(nullable = false, length = 64) private String sha256;
     private Long playCount = 0L;
+    @Transient @JsonInclude(JsonInclude.Include.NON_NULL) private Long commentCount;
     private long size;
     private double duration;
     private Instant uploadedAt;
