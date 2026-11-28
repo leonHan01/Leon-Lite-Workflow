@@ -69,6 +69,50 @@ class MusicIntegrationTest {
         mvc.perform(get("/api/music/tracks/" + id + "/audio").header("Authorization", AUTH)).andExpect(status().isNotFound());
     }
 
+    @Test void commentsSynchronizeByTrackAndKeepDeletesAcrossRetries() throws Exception {
+        var mvc = mvc();
+        String track = com.alibaba.fastjson.JSON.parseObject(mvc.perform(
+                multipart("/api/music/tracks").file(audio("comments.wav")).header("Authorization", AUTH))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString()).getString("id");
+        String path = "/api/music/tracks/" + track + "/comments";
+        String id = java.util.UUID.randomUUID().toString();
+        String add = commentChange(id, "**试听**", 1);
+        String edit = commentChange(id, "补充一行", 2);
+        String remove = commentChange(id, null, 2);
+
+        mvc.perform(get(path)).andExpect(status().isUnauthorized());
+        mvc.perform(post(path).contentType("application/json").content(add)).andExpect(status().isUnauthorized());
+        mvc.perform(get(path).header("Authorization", AUTH)).andExpect(status().isOk()).andExpect(content().json("[]"));
+        mvc.perform(post(path).header("Authorization", AUTH).contentType("application/json").content(add))
+                .andExpect(status().isOk()).andExpect(header().string("Cache-Control", "no-store"))
+                .andExpect(jsonPath("$[0].text").value("**试听**"));
+        mvc.perform(post(path).header("Authorization", AUTH).contentType("application/json").content(edit))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[0].text").value("补充一行"));
+        mvc.perform(post(path).header("Authorization", AUTH).contentType("application/json").content(add))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[0].text").value("补充一行"));
+        mvc.perform(post(path).header("Authorization", AUTH).contentType("application/json").content(remove))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[0].text").doesNotExist());
+        mvc.perform(post(path).header("Authorization", AUTH).contentType("application/json").content(edit))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[0].text").doesNotExist());
+        mvc.perform(get(path).header("Authorization", AUTH))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[0].id").value(id))
+                .andExpect(jsonPath("$[0].text").doesNotExist());
+        mvc.perform(get("/api/music/tracks").header("Authorization", AUTH))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[0].comments").doesNotExist());
+        mvc.perform(delete("/api/music/tracks/" + track).header("Authorization", AUTH)).andExpect(status().isNoContent());
+        mvc.perform(get(path).header("Authorization", AUTH)).andExpect(status().isNotFound());
+    }
+
+    private String commentChange(String id, String text, int version) throws Exception {
+        var change = new java.util.HashMap<String, Object>();
+        change.put("id", id);
+        change.put("text", text);
+        change.put("createdAt", 1700000000.125);
+        change.put("version", version);
+        change.put("mutationId", java.util.UUID.randomUUID());
+        return new tools.jackson.databind.ObjectMapper().writeValueAsString(java.util.List.of(change));
+    }
+
     @Test void editsMetadataAtomicallyAndStoresArtworkWithoutChangingAudio() throws Exception {
         var mvc = mvc();
         var saved = mvc.perform(multipart("/api/music/tracks").file(audio("edit.wav")).header("Authorization", AUTH))
