@@ -33,6 +33,13 @@ public class MonitoringController {
         return ResponseEntity.accepted().cacheControl(CacheControl.noStore()).body(deploymentControl.request());
     }
 
+    public record CurrentSample(MonitoringService.Sample current) { }
+
+    @GetMapping(params = "view=current")
+    public ResponseEntity<CurrentSample> current() {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(new CurrentSample(monitoring.current()));
+    }
+
     @GetMapping
     public ResponseEntity<MonitoringService.Dashboard> dashboard() {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(monitoring.dashboard());

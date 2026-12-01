@@ -98,6 +98,11 @@ class MonitoringIntegrationTest {
         if (sample.cpuPercent() != null) org.junit.jupiter.api.Assertions.assertTrue(sample.cpuPercent() >= 0 && sample.cpuPercent() <= 100);
         if (sample.memoryPercent() != null) org.junit.jupiter.api.Assertions.assertTrue(sample.memoryPercent() >= 0 && sample.memoryPercent() <= 100);
         MockMvc mvc = MockMvcBuilders.webAppContextSetup(context).build();
+        mvc.perform(get("/api/monitor").param("view", "current")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/monitor").param("view", "current").header("Authorization", "Bearer integration-test-token"))
+                .andExpect(status().isOk()).andExpect(header().string("Cache-Control", "no-store"))
+                .andExpect(jsonPath("$.current.time").exists()).andExpect(jsonPath("$.current.loadAverage").isMap())
+                .andExpect(jsonPath("$.samples").doesNotExist()).andExpect(jsonPath("$.deployments").doesNotExist());
         jdbc.update("DELETE FROM monitor_page_views");
         String basic = "Basic " + java.util.Base64.getEncoder().encodeToString("leon:integration-test-token".getBytes(java.nio.charset.StandardCharsets.UTF_8));
         mvc.perform(get("/api/monitor")).andExpect(status().isUnauthorized());

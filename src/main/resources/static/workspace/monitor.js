@@ -117,6 +117,8 @@ export function mount(pane) {
             renderDeployments(pane, latestDeployments, showAllDeployments);
             const current = data.current || {};
             value('cpu').textContent = percent(current.cpuPercent);
+            const loads = ['one', 'five', 'fifteen'].map(key => current.loadAverage?.[key]?.toFixed(2) ?? '—');
+            detail('load').textContent = `平均负载（1 / 5 / 15 分钟）· ${loads.join(' / ')}`;
             value('memory').textContent = percent(current.memoryPercent);
             value('disk').textContent = percent(current.diskPercent);
             value('pv').textContent = (data.pageViews.at(-1)?.views ?? 0).toLocaleString();

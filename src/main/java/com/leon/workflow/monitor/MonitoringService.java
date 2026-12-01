@@ -9,6 +9,9 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 
 import java.io.File;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.lang.management.ManagementFactory;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -73,7 +76,8 @@ public class MonitoringService {
         Long diskTotal = total > 0 ? total : null;
         Long diskUsed = total > 0 && free >= 0 && free <= total ? total - free : null;
         Double disk = diskUsed != null ? percent((double) diskUsed / total) : null;
-        samples.addLast(new Sample(Instant.now(), cpu, memory, memoryUsed, memoryTotal, disk, diskUsed, diskTotal));
+        samples.addLast(new Sample(Instant.now(), cpu, memory, memoryUsed, memoryTotal, disk, diskUsed, diskTotal,
+                LoadAverage.read(bean.getSystemLoadAverage())));
         while (samples.size() > MAX_SAMPLES) samples.removeFirst();
     }
 
@@ -83,6 +87,10 @@ public class MonitoringService {
         LocalDate day = LocalDate.now(ZONE);
         int changed = jdbc.update("UPDATE monitor_page_views SET views = views + 1 WHERE view_date = ?", day);
         if (changed == 0) jdbc.update("INSERT INTO monitor_page_views (view_date, views) VALUES (?, 1)", day);
+    }
+
+    public synchronized Sample current() {
+        return samples.peekLast();
     }
 
     public synchronized Dashboard dashboard() {
@@ -99,7 +107,29 @@ public class MonitoringService {
     }
 
     public record Sample(Instant time, Double cpuPercent, Double memoryPercent, Long memoryUsedBytes,
-                         Long memoryTotalBytes, Double diskPercent, Long diskUsedBytes, Long diskTotalBytes) { }
+                         Long memoryTotalBytes, Double diskPercent, Long diskUsedBytes, Long diskTotalBytes,
+                         LoadAverage loadAverage) { }
+
+    public record LoadAverage(Double one, Double five, Double fifteen) {
+        private static final Path PROC_LOADAVG = Path.of("/proc/loadavg");
+
+        static LoadAverage read(double fallback) {
+            try {
+                String[] fields = Files.readString(PROC_LOADAVG).strip().split("\\s+");
+                if (fields.length >= 3) {
+                    return new LoadAverage(valid(Double.parseDouble(fields[0])), valid(Double.parseDouble(fields[1])),
+                            valid(Double.parseDouble(fields[2])));
+                }
+            } catch (IOException | NumberFormatException | SecurityException ignored) {
+                // On systems without procfs, the MXBean may still provide a one-minute average.
+            }
+            return new LoadAverage(valid(fallback), null, null);
+        }
+
+        private static Double valid(double value) {
+            return Double.isFinite(value) && value >= 0 ? value : null;
+        }
+    }
     public record DailyViews(LocalDate day, long views) { }
     public record Dashboard(Sample current, List<Sample> samples, List<DailyViews> pageViews,
                             DeploymentHistoryService.History deployments, DeploymentControlService.Control deploymentControl) { }
