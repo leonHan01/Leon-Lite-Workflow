@@ -69,7 +69,7 @@ class AlfredIntegrationTest {
         assertEquals("2025-01-01 08:00:00", query("1735689600000").get(0).getMsgNeedToCopy());
         assertEquals("1793419200", query("2026-10-31 12:00:00").get(1).getMsgNeedToCopy());
         assertEquals("| 列1 | 列2 |\n| --- | --- |\n|  |  |", query("md 表格").get(0).getMsgNeedToCopy());
-        assertEquals(18, query("help").size());
+        assertEquals(19, query("help").size());
         assertEquals("cal", query("help 日历").get(0).getMsgNeedToCopy());
         assertEquals(1, query("md 表格").size());
         LocalDate today = LocalDate.now(ZoneId.of("Asia/Shanghai"));

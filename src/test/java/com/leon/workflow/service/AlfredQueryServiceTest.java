@@ -4,6 +4,7 @@ import com.leon.workflow.domain.dto.AlfredParam;
 import com.leon.workflow.domain.dto.AlfredResult;
 import com.leon.workflow.handler.AlfredEventHandler;
 import com.leon.workflow.handler.impl.DefaultHandler;
+import com.leon.workflow.handler.impl.SelectionDemoHandler;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -79,6 +80,37 @@ class AlfredQueryServiceTest {
         assertEquals("query", found.get(1).getArg());
         assertEquals("icons/script.png", found.getFirst().getIcon());
         assertEquals("custom", found.getFirst().getAutoComplete());
+    }
+
+    @Test
+    void followsSelectionResultsForwardAndBack() {
+        AlfredQueryService service = new AlfredQueryService(List.of(new SelectionDemoHandler()), fallback);
+        List<AlfredResult> root = service.query("pick demo", null);
+        assertEquals(List.of("浙江", "江苏"), root.stream().map(AlfredResult::getTitle).toList());
+        AlfredResult province = root.getFirst();
+        assertEquals(RUN_SCRIPT, province.getType());
+        assertNull(province.getArg());
+        List<AlfredResult> cities = service.query(province.getAutoComplete() + " ", null);
+        assertEquals(List.of("杭州", "宁波", "返回上一级"), cities.stream().map(AlfredResult::getTitle).toList());
+        List<AlfredResult> actions = service.query(cities.getFirst().getAutoComplete(), null);
+        assertEquals("clipboard", actions.getFirst().getType());
+        assertEquals("0571", actions.getFirst().getMsgNeedToCopy());
+        assertEquals("杭州", actions.get(1).getMsgNeedToCopy());
+        assertEquals(cities, service.query(actions.getLast().getAutoComplete(), null));
+        assertEquals(root, service.query(cities.getLast().getAutoComplete(), null));
+        assertEquals("025", service.query("pick demo jiangsu nanjing", null).getFirst().getMsgNeedToCopy());
+        verifyNoInteractions(fallback);
+    }
+
+    @Test
+    void recoversFromInvalidMenuPathsAndLeavesOtherQueriesAlone() {
+        AlfredQueryService service = new AlfredQueryService(List.of(new SelectionDemoHandler()), fallback);
+        List<AlfredResult> invalid = service.query("pick demo jiangsu hangzhou", null);
+        assertEquals(1, invalid.size());
+        assertEquals(RUN_SCRIPT, invalid.getFirst().getType());
+        assertEquals("pick demo jiangsu", invalid.getFirst().getAutoComplete());
+        when(fallback.handleAlfredEvent(any())).thenReturn(List.of(result("ordinary search")));
+        assertEquals("ordinary search", service.query("pick demolition", null).getFirst().getTitle());
     }
 
     private AlfredEventHandler handler(int priority, List<AlfredResult> results, boolean stop) {

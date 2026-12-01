@@ -124,6 +124,7 @@ flowchart TB
 | JSON | 保存记录并返回 `/json-record.html?id=...`，可以在 `/json-record-search.html` 检索。 |
 | `fy 内容` | 调用有道翻译，需要配置 `YOUDAO_APP_KEY` 与 `YOUDAO_APP_SECRET`。 |
 | `restart` | 显示服务管理提示。 |
+| `pick demo` | 逐级选择省份、城市，复制区号或城市名。 |
 
 ### 查询协议
 
@@ -155,6 +156,28 @@ curl -X POST http://127.0.0.1:8080/api/diamond -H 'Content-Type: application/jso
 ```
 
 图标方面，服务内置一组与现有 Alfred workflow 同名的 PNG，并合并 `LEON_ALFRED_ICONS_DIR` 中的文件。同名时目录里的文件优先。管理页可以预览内置图标。Alfred 在客户端读取 workflow 的 `icons` 目录；其他客户端需要把所选 PNG 放入该目录才能显示。
+
+### 多级选择协议与示例
+
+每次 `POST /alfred/query` 只返回当前层的选项。导航项使用 `type: "runScript"`，`autoComplete` 是下一次请求的完整 `param`。客户端选中后把它填入搜索框，沿用当前身份和签名规则重新查询。叶子项使用原有动作，例如 `clipboard` 从 `msgNeedToCopy` 取文本，`openurl` 从 `uri` 取链接。
+
+本例的路径形如 `pick demo <省份ID> <城市ID>`。每个菜单使用同级唯一的稳定 ID，显示标题可单独翻译。完整路径可以直接查询或重试，服务端无需保存上一次选择。子菜单的最后一项指向父路径；无效路径返回一个指向最近有效菜单的恢复项。每层遵循查询服务的 20 项上限，子菜单需给返回项预留一个位置。
+
+| 输入或选中的结果 | 实际发送的 `param` | 看到的选项 |
+| --- | --- | --- |
+| 输入 `pick demo` | `pick demo` | 浙江、江苏 |
+| 选「浙江」 | `pick demo zhejiang` | 杭州、宁波、返回上一级 |
+| 选「杭州」 | `pick demo zhejiang hangzhou` | 复制区号、复制城市名、返回上一级 |
+
+在最后一层选「复制区号」即复制 `0571`。以下为「浙江」导航项和「复制区号」叶子项各自用到的响应字段。
+
+```json
+{"title":"浙江","type":"runScript","autoComplete":"pick demo zhejiang"}
+```
+
+```json
+{"title":"复制区号","type":"clipboard","msgNeedToCopy":"0571"}
+```
 
 ## 管理页面
 

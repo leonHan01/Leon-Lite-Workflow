@@ -19,7 +19,7 @@ class HelpHandlerTest {
         assertTrue(handler.matchEvent(param("help"), false));
         List<AlfredResult> results = handler.doHandleAlfredEvent(param(" 帮助 "));
 
-        assertEquals(18, results.size());
+        assertEquals(19, results.size());
         assertTrue(results.size() <= 20);
         assertEquals("当前时间", results.get(0).getTitle());
         assertEquals("now", results.get(0).getMsgNeedToCopy());

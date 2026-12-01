@@ -33,6 +33,7 @@ public class HelpHandler extends AbstractEventHandler {
             topic("书签", "输入 tag 或 tags 查看标签。输入标题、拼音或标签前缀打开链接", "tag", "tag tags 书签 url 链接 拼音"),
             topic("配置", "输入配置项的标签或拼音前缀，复制值或打开其中的链接", "", "配置 diamond 拼音 标签"),
             topic("网页和工具", "直接输入名称、网址、集合、分组或备注。多个词要同时匹配，回车打开网页", "", "网页 工具 集合 备注 plugin"),
+            topic("多级选择", "输入 pick demo，选择省份和城市后复制区号或城市名", "pick demo", "pick demo 菜单 多级选择"),
             topic("首页", "不输入内容时，显示设为首页的快捷项", "", "首页 空 home"),
             topic("重启", "输入 restart。只提示改用服务管理工具，不会重启服务", "restart", "restart 重启")
     );
