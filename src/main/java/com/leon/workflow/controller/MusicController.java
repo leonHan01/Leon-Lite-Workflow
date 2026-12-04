@@ -4,6 +4,7 @@ import com.leon.workflow.dao.entity.MusicTrack;
 import com.leon.workflow.service.MusicLibraryService;
 import com.leon.workflow.service.MusicCommentService;
 import com.leon.workflow.service.MusicArtwork;
+import com.leon.workflow.service.MusicMediaService;
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.core.io.Resource;
 import org.springframework.http.*;
@@ -20,9 +21,12 @@ public class MusicController {
     private final MusicLibraryService library;
     private final MusicCommentService comments;
 
-    public MusicController(MusicLibraryService library, MusicCommentService comments) {
+    private final MusicMediaService media;
+
+    public MusicController(MusicLibraryService library, MusicCommentService comments, MusicMediaService media) {
         this.library = library;
         this.comments = comments;
+        this.media = media;
     }
 
     @GetMapping
@@ -107,6 +111,7 @@ public class MusicController {
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> delete(@PathVariable String id) throws IOException {
         library.delete(id);
+        media.removeTrack(id);
         return ResponseEntity.noContent().cacheControl(CacheControl.noStore()).build();
     }
 

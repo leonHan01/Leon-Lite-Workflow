@@ -41,6 +41,33 @@ class MusicIntegrationTest {
         return new MockMultipartFile("file", name, "audio/wav", bytes);
     }
 
+    @Test
+    void storesAndServesTrackMediaWithAuthenticationAndDigestValidation() throws Exception {
+        MockMvc mvc = mvc();
+        var saved = mvc.perform(multipart("/api/music/tracks").file(audio("media.wav")).header("Authorization", AUTH))
+                .andExpect(status().isCreated()).andReturn();
+        String trackId = new tools.jackson.databind.ObjectMapper().readTree(saved.getResponse().getContentAsByteArray()).get("id").asText();
+        String base = "/api/music/tracks/" + trackId + "/media";
+        byte[] image = {12, 34, 56};
+        String hash = java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256").digest(image));
+        String target = base + "/image/" + hash;
+        mvc.perform(get(base)).andExpect(status().isUnauthorized());
+        mvc.perform(put(target).param("name", "歌曲图片.png").contentType("application/octet-stream")
+                .header("X-Content-SHA256", hash).content(image)).andExpect(status().isUnauthorized());
+        mvc.perform(put(target).param("name", "歌曲图片.png").contentType("application/octet-stream")
+                .header("Authorization", AUTH).header("X-Content-SHA256", hash).content(new byte[]{0}))
+                .andExpect(status().isBadRequest());
+        mvc.perform(put(target).param("name", "歌曲图片.png").contentType("application/octet-stream")
+                .header("Authorization", AUTH).header("X-Content-SHA256", hash).content(image))
+                .andExpect(status().isNoContent());
+        mvc.perform(get(base).header("Authorization", AUTH)).andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].sha256").value(hash)).andExpect(jsonPath("$[0].name").value("歌曲图片.png"));
+        mvc.perform(get(target + "/" + hash).header("Authorization", AUTH)).andExpect(status().isOk())
+                .andExpect(content().bytes(image));
+        mvc.perform(delete("/api/music/tracks/" + trackId).header("Authorization", AUTH)).andExpect(status().isNoContent());
+        mvc.perform(get(base).header("Authorization", AUTH)).andExpect(status().isNotFound());
+    }
+
     @Test void uploadListRangeDownloadAndDeleteRequireAuthentication() throws Exception {
         var mvc = mvc();
         mvc.perform(get("/api/music/tracks")).andExpect(status().isUnauthorized());
