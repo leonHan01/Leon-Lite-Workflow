@@ -6,6 +6,8 @@ Leon Lite Workflow is a self-hosted backend shared by Alfred, Leon Tools Pro, an
 
 [Quickstart](#quickstart) · [Features](#features) · [Automation example](#automation-example) · [Architecture](#architecture) · [Configuration and operations](#configuration-and-operations)
 
+**First deployment.** Check `mvn -version` for JDK 21 and choose a persistent location for the H2 data before starting the service. Back up the data before changing versions.
+
 ## Quickstart
 
 You need **JDK 21** and **Maven**. From the repository root, check that Maven reports Java 21 and start the service. On macOS, you can select the JDK with `export JAVA_HOME=$(/usr/libexec/java_home -v 21)`.
